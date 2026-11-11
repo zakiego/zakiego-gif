@@ -1,0 +1,12 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "zakiego-gif",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-10-01",
+  "routes": [{ "pattern": "gif.zakiego.com", "custom_domain": true }],
+  "assets": {
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "observability": { "enabled": true }
+}
