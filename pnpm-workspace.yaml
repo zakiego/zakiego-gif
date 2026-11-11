@@ -1,0 +1,5 @@
+minimumReleaseAgeExclude:
+  - lucide-react@1.72.0
+allowBuilds:
+  esbuild: true
+  workerd: true
