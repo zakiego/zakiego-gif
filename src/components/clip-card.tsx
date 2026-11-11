@@ -1,4 +1,4 @@
-import { CheckIcon, CopyIcon, DownloadIcon, ImageDownIcon } from "lucide-react"
+import { CheckIcon, CopyIcon, DownloadIcon, ImageDownIcon, ShareIcon } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 
 import { Button } from "@/components/ui/button"
@@ -25,6 +25,14 @@ function formatSize(bytes: number) {
     : `${Math.max(1, Math.round(bytes / 1000))} KB`
 }
 
+// Phones that can share files get one Share button: the sheet has WhatsApp,
+// Copy and Save Image in one place
+function canShareFiles() {
+  if (!window.matchMedia("(pointer: coarse)").matches) return false
+  const probe = new File([""], "clip.gif", { type: "image/gif" })
+  return navigator.canShare?.({ files: [probe] }) ?? false
+}
+
 function prefersReducedMotion() {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches
 }
@@ -34,6 +42,7 @@ export function ClipCard({ clip, name }: Props) {
   const [preview, setPreview] = useState<string>()
   const [duration, setDuration] = useState(0)
   const [reduced] = useState(prefersReducedMotion)
+  const [share] = useState(canShareFiles)
   const fileUrl = `/api/file?src=${encodeURIComponent(clip.mp4)}`
 
   useEffect(() => {
@@ -99,12 +108,14 @@ export function ClipCard({ clip, name }: Props) {
           <p className="text-sm text-muted-foreground">GIF uses the first {MAX_SECONDS}s</p>
         )}
         <div className="flex gap-2">
-          {!failed && <GifButton state={state} name={name} />}
-          <CopyButton
-            gif={state.status === "ready" ? state.gif : undefined}
-            link={clip.mp4}
-            disabled={state.status === "working"}
-          />
+          {!failed && <GifButton state={state} name={name} share={share} />}
+          {!share && (
+            <CopyButton
+              gif={state.status === "ready" ? state.gif : undefined}
+              link={clip.mp4}
+              disabled={state.status === "working"}
+            />
+          )}
           {state.mp4 ? (
             <Button
               variant={failed ? "default" : "outline"}
@@ -133,7 +144,7 @@ export function ClipCard({ clip, name }: Props) {
   )
 }
 
-function GifButton({ state, name }: { state: GifState; name: string }) {
+function GifButton({ state, name, share }: { state: GifState; name: string; share: boolean }) {
   if (state.status !== "ready") {
     const progress = state.status === "working" ? state.progress : 0
     return (
@@ -145,8 +156,8 @@ function GifButton({ state, name }: { state: GifState; name: string }) {
   }
   return (
     <Button size="lg" className="flex-1" onClick={() => saveFile(state.gif, `${name}.gif`)}>
-      <ImageDownIcon data-icon="inline-start" />
-      Save GIF
+      {share ? <ShareIcon data-icon="inline-start" /> : <ImageDownIcon data-icon="inline-start" />}
+      {share ? "Share GIF" : "Save GIF"}
       <span className="font-normal opacity-60 tabular-nums">{formatSize(state.gif.size)}</span>
     </Button>
   )
