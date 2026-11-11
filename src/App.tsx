@@ -1,4 +1,4 @@
-import { ArrowRightIcon, ClipboardPasteIcon, LinkIcon, TriangleAlertIcon } from "lucide-react"
+import { ArrowRightIcon, ClipboardPasteIcon, LinkIcon, TriangleAlertIcon, XIcon } from "lucide-react"
 import { useRef, useState, type FormEvent } from "react"
 
 import { ClipCard } from "@/components/clip-card"
@@ -26,6 +26,14 @@ export function App() {
   const [link, setLink] = useState("")
   const [state, setState] = useState<State>({ status: "idle" })
   const request = useRef<AbortController>(undefined)
+  const input = useRef<HTMLInputElement>(null)
+
+  function clear() {
+    request.current?.abort()
+    setLink("")
+    setState({ status: "idle" })
+    input.current?.focus()
+  }
 
   async function load(value: string) {
     const url = value.trim()
@@ -88,6 +96,7 @@ export function App() {
             autoCapitalize="none"
             autoCorrect="off"
             spellCheck={false}
+            ref={input}
             name="url"
             aria-label="Post link"
             placeholder="x.com/…/status/…"
@@ -105,6 +114,11 @@ export function App() {
             className="text-base sm:text-sm"
           />
           <InputGroupAddon align="inline-end">
+            {link && (
+              <InputGroupButton type="button" size="icon-sm" aria-label="Clear link" onClick={clear}>
+                <XIcon />
+              </InputGroupButton>
+            )}
             {link ? (
               <InputGroupButton
                 type="submit"
