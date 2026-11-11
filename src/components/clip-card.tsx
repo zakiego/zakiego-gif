@@ -100,7 +100,11 @@ export function ClipCard({ clip, name }: Props) {
         )}
         <div className="flex gap-2">
           {!failed && <GifButton state={state} name={name} />}
-          <CopyButton gif={state.status === "ready" ? state.gif : undefined} link={clip.mp4} />
+          <CopyButton
+            gif={state.status === "ready" ? state.gif : undefined}
+            link={clip.mp4}
+            disabled={state.status === "working"}
+          />
           {state.mp4 ? (
             <Button
               variant={failed ? "default" : "outline"}
@@ -148,7 +152,7 @@ function GifButton({ state, name }: { state: GifState; name: string }) {
   )
 }
 
-function CopyButton({ gif, link }: { gif?: Blob; link: string }) {
+function CopyButton({ gif, link, disabled }: { gif?: Blob; link: string; disabled: boolean }) {
   const [copied, setCopied] = useState(false)
   const timer = useRef<number>(undefined)
 
@@ -156,7 +160,9 @@ function CopyButton({ gif, link }: { gif?: Blob; link: string }) {
 
   async function copy() {
     try {
-      await copyClip(gif, link)
+      const result = await copyClip(gif, link)
+      // The share sheet confirms its own copy, so only flag clipboard writes
+      if (result !== "gif" && result !== "link") return
       setCopied(true)
       window.clearTimeout(timer.current)
       timer.current = window.setTimeout(() => setCopied(false), 2000)
@@ -166,7 +172,7 @@ function CopyButton({ gif, link }: { gif?: Blob; link: string }) {
   }
 
   return (
-    <Button variant="outline" size="lg" onClick={copy}>
+    <Button variant="outline" size="lg" onClick={copy} disabled={disabled}>
       {copied ? <CheckIcon data-icon="inline-start" /> : <CopyIcon data-icon="inline-start" />}
       <span aria-live="polite">{copied ? "Copied" : "Copy"}</span>
     </Button>
