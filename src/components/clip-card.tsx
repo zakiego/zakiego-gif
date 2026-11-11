@@ -1,10 +1,9 @@
-import { CheckIcon, CopyIcon, DownloadIcon, ImageDownIcon, ShareIcon } from "lucide-react"
-import { useEffect, useRef, useState } from "react"
+import { DownloadIcon, ImageDownIcon, ShareIcon } from "lucide-react"
+import { useEffect, useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardFooter } from "@/components/ui/card"
 import { Spinner } from "@/components/ui/spinner"
-import { copyClip } from "@/lib/copy"
 import { saveFile } from "@/lib/save"
 import { MAX_SECONDS, mp4ToGif } from "@/lib/to-gif"
 import type { Clip } from "@/lib/types"
@@ -26,7 +25,8 @@ function formatSize(bytes: number) {
 }
 
 // Phones that can share files get one Share button: the sheet has WhatsApp,
-// Copy and Save Image in one place
+// Copy and Save Image in one place. Pasting the copied GIF into a WhatsApp
+// chat offers to send it as a sticker
 function canShareFiles() {
   if (!window.matchMedia("(pointer: coarse)").matches) return false
   const probe = new File([""], "clip.gif", { type: "image/gif" })
@@ -43,7 +43,7 @@ export function ClipCard({ clip, name }: Props) {
   const [duration, setDuration] = useState(0)
   const [reduced] = useState(prefersReducedMotion)
   const [share] = useState(canShareFiles)
-  const fileUrl = `/api/file?src=${encodeURIComponent(clip.mp4)}`
+  const fileUrl = clip.mp4
 
   useEffect(() => {
     const controller = new AbortController()
@@ -109,13 +109,6 @@ export function ClipCard({ clip, name }: Props) {
         )}
         <div className="flex gap-2">
           {!failed && <GifButton state={state} name={name} share={share} />}
-          {!share && (
-            <CopyButton
-              gif={state.status === "ready" ? state.gif : undefined}
-              link={clip.mp4}
-              disabled={state.status === "working"}
-            />
-          )}
           {state.mp4 ? (
             <Button
               variant={failed ? "default" : "outline"}
@@ -132,13 +125,14 @@ export function ClipCard({ clip, name }: Props) {
               size="lg"
               className={failed ? "flex-1" : undefined}
               nativeButton={false}
-              render={<a href={`${fileUrl}&download&name=${mp4Name}`} download={mp4Name} />}
+              render={<a href={`${fileUrl}${fileUrl.includes("?") ? "&" : "?"}download&name=${mp4Name}`} download={mp4Name} />}
             >
               <DownloadIcon data-icon="inline-start" />
               {failed ? "Save MP4" : "MP4"}
             </Button>
           )}
         </div>
+        {share && !failed && <StickerSteps />}
       </CardFooter>
     </Card>
   )
@@ -163,29 +157,21 @@ function GifButton({ state, name, share }: { state: GifState; name: string; shar
   )
 }
 
-function CopyButton({ gif, link, disabled }: { gif?: Blob; link: string; disabled: boolean }) {
-  const [copied, setCopied] = useState(false)
-  const timer = useRef<number>(undefined)
+const STICKER_STEPS = ["Tap Share GIF, then Copy", "Paste it in a WhatsApp chat", "Tap Send"]
 
-  useEffect(() => () => window.clearTimeout(timer.current), [])
-
-  async function copy() {
-    try {
-      const result = await copyClip(gif, link)
-      // The share sheet confirms its own copy, so only flag clipboard writes
-      if (result !== "gif" && result !== "link") return
-      setCopied(true)
-      window.clearTimeout(timer.current)
-      timer.current = window.setTimeout(() => setCopied(false), 2000)
-    } catch {
-      setCopied(false)
-    }
-  }
-
+// No shadcn component covers a short numbered how-to, so this is a plain list
+function StickerSteps() {
   return (
-    <Button variant="outline" size="lg" onClick={copy} disabled={disabled}>
-      {copied ? <CheckIcon data-icon="inline-start" /> : <CopyIcon data-icon="inline-start" />}
-      <span aria-live="polite">{copied ? "Copied" : "Copy"}</span>
-    </Button>
+    <div className="flex flex-col gap-1.5 pt-2 text-sm">
+      <p className="font-medium">Make a WhatsApp sticker</p>
+      <ol className="flex flex-col gap-1 text-muted-foreground">
+        {STICKER_STEPS.map((step, index) => (
+          <li key={step} className="flex gap-2">
+            <span className="tabular-nums">{index + 1}.</span>
+            {step}
+          </li>
+        ))}
+      </ol>
+    </div>
   )
 }
