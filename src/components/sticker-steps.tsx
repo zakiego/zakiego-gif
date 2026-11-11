@@ -1,8 +1,9 @@
 const STEPS = [
-  "Paste an X link",
-  "Tap Share GIF, then Copy",
-  "Paste it in a WhatsApp chat",
-  "Tap Send",
+  "Share to WhatsApp",
+  "Send to someone",
+  "Copy the GIF",
+  "Paste in the chat",
+  "Send as sticker",
 ]
 
 // No shadcn component covers a short numbered how-to, so this is a plain list
