@@ -1,21 +1,8 @@
-# React + TypeScript + Vite + shadcn/ui
+# zakiego-gif
 
-This is a template for a new Vite project with React, TypeScript, and shadcn/ui.
+Paste an X post link and save its GIF (built in the browser) or MP4. Live at https://gif.zakiego.com
 
-## Adding components
+- `pnpm dev` runs the Vite app and the Worker together
+- `pnpm deploy` builds and ships to Cloudflare (Zakiego Lab)
 
-To add components to your app, run the following command:
-
-```bash
-npx shadcn@latest add button
-```
-
-This will place the ui components in the `src/components` directory.
-
-## Using components
-
-To use the components in your app, import them as follows:
-
-```tsx
-import { Button } from "@/components/ui/button"
-```
+The Worker reads post media from X's public syndication endpoint (`/api/tweet`) and proxies the MP4 from `video.twimg.com` (`/api/file`) so the browser can read frames and name downloads.
