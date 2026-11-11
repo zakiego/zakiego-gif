@@ -2,6 +2,7 @@ import { ArrowRightIcon, ClipboardPasteIcon, LinkIcon, TriangleAlertIcon, XIcon 
 import { useRef, useState, type FormEvent } from "react"
 
 import { ClipCard } from "@/components/clip-card"
+import { StickerSteps } from "@/components/sticker-steps"
 import { Alert, AlertTitle } from "@/components/ui/alert"
 import { Card } from "@/components/ui/card"
 import {
@@ -12,6 +13,7 @@ import {
 } from "@/components/ui/input-group"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
+import { canShareFiles } from "@/lib/share"
 import type { TweetResponse } from "@/lib/types"
 
 type State =
@@ -26,6 +28,7 @@ export function App() {
   const [link, setLink] = useState("")
   const [state, setState] = useState<State>({ status: "idle" })
   const request = useRef<AbortController>(undefined)
+  const [share] = useState(canShareFiles)
   const input = useRef<HTMLInputElement>(null)
 
   function clear() {
@@ -160,6 +163,7 @@ export function App() {
             name={`x-${state.tweet.id}${state.tweet.clips.length > 1 ? `-${index + 1}` : ""}`}
           />
         ))}
+      {share && <StickerSteps />}
     </main>
   )
 }

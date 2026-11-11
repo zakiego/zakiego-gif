@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardFooter } from "@/components/ui/card"
 import { Spinner } from "@/components/ui/spinner"
 import { saveFile } from "@/lib/save"
+import { canShareFiles } from "@/lib/share"
 import { MAX_SECONDS, mp4ToGif } from "@/lib/to-gif"
 import type { Clip } from "@/lib/types"
 
@@ -22,15 +23,6 @@ function formatSize(bytes: number) {
   return bytes > 1_000_000
     ? `${(bytes / 1_000_000).toFixed(1)} MB`
     : `${Math.max(1, Math.round(bytes / 1000))} KB`
-}
-
-// Phones that can share files get one Share button: the sheet has WhatsApp,
-// Copy and Save Image in one place. Pasting the copied GIF into a WhatsApp
-// chat offers to send it as a sticker
-function canShareFiles() {
-  if (!window.matchMedia("(pointer: coarse)").matches) return false
-  const probe = new File([""], "clip.gif", { type: "image/gif" })
-  return navigator.canShare?.({ files: [probe] }) ?? false
 }
 
 function prefersReducedMotion() {
@@ -132,7 +124,6 @@ export function ClipCard({ clip, name }: Props) {
             </Button>
           )}
         </div>
-        {share && !failed && <StickerSteps />}
       </CardFooter>
     </Card>
   )
@@ -154,24 +145,5 @@ function GifButton({ state, name, share }: { state: GifState; name: string; shar
       {share ? "Share GIF" : "Save GIF"}
       <span className="font-normal opacity-60 tabular-nums">{formatSize(state.gif.size)}</span>
     </Button>
-  )
-}
-
-const STICKER_STEPS = ["Tap Share GIF, then Copy", "Paste it in a WhatsApp chat", "Tap Send"]
-
-// No shadcn component covers a short numbered how-to, so this is a plain list
-function StickerSteps() {
-  return (
-    <div className="flex flex-col gap-1.5 pt-2 text-sm">
-      <p className="font-medium">Make a WhatsApp sticker</p>
-      <ol className="flex flex-col gap-1 text-muted-foreground">
-        {STICKER_STEPS.map((step, index) => (
-          <li key={step} className="flex gap-2">
-            <span className="tabular-nums">{index + 1}.</span>
-            {step}
-          </li>
-        ))}
-      </ol>
-    </div>
   )
 }
