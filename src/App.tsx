@@ -87,6 +87,8 @@ export function App() {
         Paste an X link, get the GIF
       </h1>
 
+      {share && <StickerSteps />}
+
       <form onSubmit={onSubmit}>
         <InputGroup className="h-11">
           <InputGroupAddon>
@@ -163,7 +165,6 @@ export function App() {
             name={`x-${state.tweet.id}${state.tweet.clips.length > 1 ? `-${index + 1}` : ""}`}
           />
         ))}
-      {share && <StickerSteps />}
     </main>
   )
 }
