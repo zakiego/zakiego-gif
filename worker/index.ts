@@ -14,19 +14,19 @@ const MEDIA_ROUTES: Array<[prefix: string, host: string]> = [
 const MEDIA_PREFIX = "/api/media"
 const MEDIA_TYPES = ["video/mp4", "image/jpeg", "image/png", "image/webp"]
 
-type Variant = { content_type: string; url: string; bitrate?: number }
-type MediaDetail = {
+type Format = { container?: string; codec?: string; url: string; bitrate?: number }
+type StatusMedia = {
   type: string
-  media_url_https: string
-  original_info?: { width: number; height: number }
-  video_info?: { variants: Variant[] }
+  thumbnail_url?: string
+  width?: number
+  height?: number
+  formats?: Format[]
 }
-type TweetResult = {
-  __typename?: string
-  id_str?: string
-  text?: string
-  user?: { name: string; screen_name: string }
-  mediaDetails?: MediaDetail[]
+type StatusResult = {
+  status?: {
+    author?: { name: string; screen_name: string }
+    media?: { all?: StatusMedia[] }
+  }
 }
 
 function json(body: unknown, status = 200, cache = "no-store") {
@@ -44,11 +44,6 @@ export function parseTweetId(input: string): string | null {
   return match ? match[1] : null
 }
 
-// The token the public embed widget sends along with the syndication request
-function syndicationToken(id: string) {
-  return ((Number(id) / 1e15) * Math.PI).toString(36).replace(/(0+|\.)/g, "")
-}
-
 // Turn an X media URL into our own same-origin path
 function toProxyPath(src: string): string | null {
   let url: URL
@@ -63,9 +58,10 @@ function toProxyPath(src: string): string | null {
   return route ? `${MEDIA_PREFIX}${url.pathname}${url.search}` : null
 }
 
-function bestMp4(variants: Variant[]) {
-  return variants
-    .filter((v) => v.content_type === "video/mp4")
+// H.264 only, since not every browser can decode the HEVC copies
+function bestMp4(formats: Format[]) {
+  return formats
+    .filter((f) => f.container === "mp4" && (f.codec ?? "h264") === "h264")
     .sort((a, b) => (b.bitrate ?? 0) - (a.bitrate ?? 0))[0]?.url
 }
 
@@ -75,40 +71,47 @@ async function getTweet(url: URL) {
 
   let upstream: Response
   try {
-    upstream = await fetch(
-      `https://cdn.syndication.twimg.com/tweet-result?id=${id}&lang=en&token=${syndicationToken(id)}`,
-      { headers: { "user-agent": "Mozilla/5.0" }, cf: { cacheTtl: 3600 } }
-    )
+    // X's own embed endpoint rejects outside callers, so read the post through
+    // FxTwitter's public API: https://docs.fxembed.com/api/introduction
+    upstream = await fetch(`https://api.fxtwitter.com/2/status/${id}`, {
+      headers: { "user-agent": "gif-downloader/1.0" },
+      // Never cache failures, or "try again" would replay the same error
+      cf: { cacheTtlByStatus: { "200-299": 3600, "300-599": -1 } },
+    })
   } catch {
-    return json({ error: "X didn't answer, try again" }, 502)
+    return json({ error: "Couldn't load the post, try again" }, 502)
   }
+  if (upstream.status === 401) return json({ error: "This post is private" }, 404)
   if (upstream.status === 404) return json({ error: "Post not found" }, 404)
-  if (!upstream.ok) return json({ error: "X didn't answer, try again" }, 502)
 
-  const tweet = (await upstream.json().catch(() => null)) as TweetResult | null
-  if (!tweet || tweet.__typename === "TweetTombstone") {
-    return json({ error: "This post is private or deleted" }, 404)
+  const result = upstream.ok
+    ? ((await upstream.json().catch(() => null)) as StatusResult | null)
+    : null
+  const tweet = result?.status
+  if (!tweet) {
+    console.error("post lookup failed", { id, status: upstream.status })
+    return json({ error: "Couldn't load the post, try again" }, 502)
   }
 
   const clips: Clip[] = []
-  for (const media of tweet.mediaDetails ?? []) {
-    if (media.type !== "animated_gif" && media.type !== "video") continue
-    const mp4 = toProxyPath(bestMp4(media.video_info?.variants ?? []) ?? "")
+  for (const media of tweet.media?.all ?? []) {
+    if (media.type !== "gif" && media.type !== "video") continue
+    const mp4 = toProxyPath(bestMp4(media.formats ?? []) ?? "")
     if (!mp4) continue
     clips.push({
-      kind: media.type === "animated_gif" ? "gif" : "video",
-      poster: toProxyPath(media.media_url_https) ?? "",
+      kind: media.type,
+      poster: toProxyPath(media.thumbnail_url ?? "") ?? "",
       mp4,
-      width: media.original_info?.width ?? 0,
-      height: media.original_info?.height ?? 0,
+      width: media.width ?? 0,
+      height: media.height ?? 0,
     })
   }
   if (clips.length === 0) return json({ error: "No GIF or video in this post" }, 404)
 
   const body: TweetResponse = {
     id,
-    author: tweet.user?.name ?? "",
-    handle: tweet.user?.screen_name ?? "",
+    author: tweet.author?.name ?? "",
+    handle: tweet.author?.screen_name ?? "",
     clips,
   }
   return json(body, 200, "public, max-age=300")
