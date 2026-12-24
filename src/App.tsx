@@ -14,6 +14,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
 import { canShareFiles } from "@/lib/share"
+import { fetchTweet } from "@/lib/tweet"
 import type { TweetResponse } from "@/lib/types"
 
 type State =
@@ -46,12 +47,8 @@ export function App() {
     request.current = controller
     setState({ status: "loading" })
     try {
-      const res = await fetch(`/api/tweet?url=${encodeURIComponent(url)}`, {
-        signal: controller.signal,
-      })
-      const body = await res.json().catch(() => ({}))
-      if (!res.ok) throw new Error(body.error ?? "Couldn't reach the server. Try again")
-      setState({ status: "done", tweet: body as TweetResponse })
+      const tweet = await fetchTweet(url, controller.signal)
+      setState({ status: "done", tweet })
     } catch (error) {
       if (controller.signal.aborted) return
       setState({
